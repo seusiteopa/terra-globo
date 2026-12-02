@@ -163,6 +163,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
   const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),fade=(t,a,b)=>cl((t-a)/(b-a));
   const SOLn=new V3(...SOL).normalize();
   const SOM_OK=Q.get('som')!=='0';
+  const K=Math.min(Math.max(+Q.get('tempo')||1.6,.8),3);   /* ?tempo=1.6: quanto mais, mais devagar/longo cada evento */
 
   /* ---------- terra / mar (máscara a partir da textura do dia) ---------- */
   const MW=256,MH=128,mk=document.createElement('canvas');mk.width=MW;mk.height=MH;
@@ -192,6 +193,11 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
     x.beginPath();x.moveTo(100,16);x.quadraticCurveTo(30,44,-40,26);x.quadraticCurveTo(30,30,100,16);fs_(x,'#cfd9e2','#141d27',2);
     x.beginPath();x.moveTo(30,22);x.lineTo(-10,56);x.lineTo(-22,26);x.closePath();fs_(x,'#3d4e63','#141d27',2);
     x.fillStyle='#0b1218';x.beginPath();x.arc(88,4,3.4,0,Pi2);x.fill()}),
+   dolphin:ico(256,128,x=>{
+    x.beginPath();x.moveTo(120,8);x.quadraticCurveTo(104,-4,92,-10);x.quadraticCurveTo(50,-38,-20,-14);x.lineTo(-84,-40);x.quadraticCurveTo(-72,-6,-86,28);x.lineTo(-24,8);x.quadraticCurveTo(46,26,92,12);x.quadraticCurveTo(108,14,120,8);fs_(x,'#6f8499','#1b2833');
+    x.beginPath();x.moveTo(20,-22);x.lineTo(-8,-54);x.lineTo(-18,-16);x.closePath();fs_(x,'#62768b','#1b2833',2);
+    x.beginPath();x.moveTo(70,8);x.quadraticCurveTo(20,26,-16,10);x.quadraticCurveTo(24,16,70,8);fs_(x,'#e6edf2','#1b2833',2);
+    x.fillStyle='#0b1218';x.beginPath();x.arc(76,-2,3,0,Pi2);x.fill()}),
    fin:ico(64,64,x=>{x.beginPath();x.moveTo(-16,10);x.lineTo(-4,-20);x.lineTo(16,10);x.closePath();fs_(x,'#5c6b79','#1b2833',3)}),
    ship:ico(256,96,x=>{
     x.beginPath();x.moveTo(-118,-8);x.lineTo(104,-8);x.lineTo(124,6);x.lineTo(-108,26);x.lineTo(-118,26);x.closePath();fs_(x,'#2b3a4a','#0a1016');
@@ -252,13 +258,14 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
   function spot(kind,night){
    earth.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(earth.matrixWorld).invert();let last;
    for(let i=0;i<120;i++){
-    const nw=new V3(rnd(-.62,.08),rnd(-.46,.46),0);nw.z=Math.sqrt(Math.max(.05,1-nw.x*nw.x-nw.y*nw.y));nw.normalize();
+    const nw=new V3(DX+rnd(-.12,.12),rnd(-.46,.46),0);nw.z=Math.sqrt(Math.max(.05,1-nw.x*nw.x-nw.y*nw.y));nw.normalize();
     const isN=nw.dot(SOLn)<.04;if(night&&!isN&&i<70)continue;
     const n=nw.clone().transformDirection(inv),oc=ocean(n);last=n;
     if(kind==='ocean'&&!oc)continue;if(kind==='land'&&oc)continue;
     return mkSpot(n)}
    return mkSpot(last)}
 
+  const DX=-Math.sin(Math.min(.95,8*K*.045));   /* a Terra gira: nasce à esquerda para atravessar a tela */
   let shk=0;const kick=a=>{shk=Math.max(shk,a)};
 
   /* =====================================================================
@@ -272,11 +279,11 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
     if(ctx){if(ctx.state==='suspended')ctx.resume();return}
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
     try{ctx=new AC();master=ctx.createGain();master.gain.value=on?.85:0;
-     const comp=ctx.createDynamicsCompressor();master.connect(comp);comp.connect(ctx.destination);
+     const comp=ctx.createDynamicsCompressor();master.connect(comp);const an=ctx.createAnalyser();an.fftSize=1024;master.connect(an);window.__an=an;comp.connect(ctx.destination);
      nb=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);const a=nb.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
      /* ambiente: zumbido grave do espaço, bem baixo */
-     [[55,.05],[82.6,.028],[110.4,.012]].forEach(([f,g])=>{const o=ctx.createOscillator(),gg=ctx.createGain();o.frequency.value=f;gg.gain.value=g;o.connect(gg);gg.connect(master);o.start()});
-     const n=ctx.createBufferSource();n.buffer=nb;n.loop=true;const lf=ctx.createBiquadFilter();lf.type='lowpass';lf.frequency.value=260;const ng=ctx.createGain();ng.gain.value=.05;n.connect(lf);lf.connect(ng);ng.connect(master);n.start();
+     [[55,.03],[82.6,.016],[110.4,.007]].forEach(([f,g])=>{const o=ctx.createOscillator(),gg=ctx.createGain();o.frequency.value=f;gg.gain.value=g;o.connect(gg);gg.connect(master);o.start()});
+     const n=ctx.createBufferSource();n.buffer=nb;n.loop=true;const lf=ctx.createBiquadFilter();lf.type='lowpass';lf.frequency.value=260;const ng=ctx.createGain();ng.gain.value=.03;n.connect(lf);lf.connect(ng);ng.connect(master);n.start();
      ok=true;if(ctx.state==='suspended')ctx.resume();
      if(hint)hint.style.opacity=0;
     }catch(e){ctx=null}};
@@ -287,12 +294,12 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
    const bus=(at,dur,p0,p1)=>{const g=ctx.createGain();
     if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.setValueAtTime(p0||0,at);p.pan.linearRampToValueAtTime(p1===undefined?(p0||0):p1,at+dur);g.connect(p);p.connect(master)}else g.connect(master);return g};
    /* ruído filtrado: {at,dur,type,f0,f1,q,g,att,p0,p1} */
-   const noise=o=>{if(!live())return;const at=T()+(o.at||0),s=ctx.createBufferSource();s.buffer=nb;s.loop=true;
+   const noise=o=>{if(!live())return;o=Object.assign({},o,{at:(o.at||0)*K,dur:o.dur*K,att:(o.att||.02)*K});const at=T()+o.at,s=ctx.createBufferSource();s.buffer=nb;s.loop=true;
     const f=ctx.createBiquadFilter();f.type=o.type||'lowpass';f.Q.value=o.q||1;f.frequency.setValueAtTime(o.f0,at);f.frequency.exponentialRampToValueAtTime(Math.max(20,o.f1||o.f0),at+o.dur);
     const g=ctx.createGain();g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(o.g,at+(o.att||.02));g.gain.exponentialRampToValueAtTime(.0001,at+o.dur);
     s.connect(f);f.connect(g);g.connect(bus(at,o.dur,o.p0,o.p1));s.start(at,Math.random()*2);s.stop(at+o.dur+.1)};
    /* tom: {at,dur,type,f0,f1,g,att,vr,vd,p0,p1} */
-   const tone=o=>{if(!live())return;const at=T()+(o.at||0),s=ctx.createOscillator();s.type=o.type||'sine';
+   const tone=o=>{if(!live())return;o=Object.assign({},o,{at:(o.at||0)*K,dur:o.dur*K,att:(o.att||.02)*K});const at=T()+o.at,s=ctx.createOscillator();s.type=o.type||'sine';
     s.frequency.setValueAtTime(o.f0,at);if(o.f1)s.frequency.exponentialRampToValueAtTime(o.f1,at+o.dur);
     if(o.vr){const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=o.vr;lg.gain.value=o.vd||10;l.connect(lg);lg.connect(s.frequency);l.start(at);l.stop(at+o.dur+.1)}
     const g=ctx.createGain();g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(o.g,at+(o.att||.02));g.gain.exponentialRampToValueAtTime(.0001,at+o.dur);
@@ -302,7 +309,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
     jet(D,p0,p1){noise({dur:D,type:'bandpass',f0:380,f1:1700,q:.9,g:.5,att:D*.45,p0,p1});noise({dur:D,type:'bandpass',f0:1500,f1:420,q:.7,g:.0,att:D*.5,p0,p1});
      noise({dur:D,type:'lowpass',f0:260,f1:150,g:.55,att:D*.5,p0,p1});tone({dur:D,type:'sawtooth',f0:190,f1:130,g:.05,att:D*.5,lp:700,p0,p1})},
     boom(p,at=0){noise({at,dur:3,type:'lowpass',f0:1400,f1:55,g:1,att:.01,p0:p});tone({at,dur:2.2,f0:80,f1:28,g:1,att:.01,p0:p});noise({at,dur:.5,type:'highpass',f0:2500,f1:800,g:.5,att:.005,p0:p})},
-    splash(at,p){noise({at,dur:.9,type:'bandpass',f0:1800,f1:500,q:.6,g:.6,att:.03,p0:p});noise({at,dur:.5,type:'lowpass',f0:500,f1:120,g:.7,att:.01,p0:p})},
+    splash(at,p){noise({at,dur:.9,type:'bandpass',f0:1800,f1:500,q:.6,g:1,att:.03,p0:p});noise({at,dur:.5,type:'lowpass',f0:500,f1:120,g:1,att:.01,p0:p})},
     whale(p){tone({at:0,dur:3.4,f0:110,f1:240,g:.42,att:1.2,vr:5.5,vd:9,p0:p});tone({at:.5,dur:3.2,f0:165,f1:330,g:.2,att:1.2,vr:4.3,vd:12,p0:p})},
     meteor(p){noise({dur:1.6,type:'bandpass',f0:5000,f1:350,q:.8,g:.55,att:.4,p0:p});noise({at:1.3,dur:.6,type:'lowpass',f0:600,f1:60,g:.9,att:.01,p0:p});tone({at:1.3,dur:.9,f0:70,f1:30,g:.7,att:.01,p0:p})},
     rocket(D,p){noise({dur:D,type:'lowpass',f0:380,f1:1300,g:.9,att:1.2,p0:p});noise({dur:D,type:'bandpass',f0:2200,f1:900,q:.5,g:.25,att:1.5,p0:p});tone({dur:D*.8,type:'sawtooth',f0:48,f1:70,g:.35,att:1,lp:240,p0:p});
@@ -310,12 +317,12 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
     thunder(at,p){noise({at,dur:3.2,type:'lowpass',f0:520,f1:70,g:.95,att:.25,q:.8,p0:p});noise({at:at+rnd(.3,.9),dur:2,type:'lowpass',f0:300,f1:60,g:.6,att:.3,p0:p});noise({at,dur:.12,type:'highpass',f0:3000,f1:1500,g:.35,att:.003,p0:p})},
     rumble(D,p){noise({dur:D,type:'lowpass',f0:130,f1:90,g:.95,att:1,q:.7,p0:p});tone({dur:D,f0:38,f1:30,g:.7,att:1.2,p0:p});
      for(let i=0;i<4;i++)noise({at:rnd(.3,D-1.5),dur:1.4,type:'lowpass',f0:900,f1:100,g:.6,att:.02,p0:p})},
-    firework(at,p){tone({at,dur:.55,f0:700,f1:2800,g:.12,att:.05,p0:p});noise({at:at+.55,dur:.5,type:'lowpass',f0:2200,f1:200,g:.75,att:.004,p0:p});
+    firework(at,p){tone({at,dur:.55,f0:700,f1:2800,g:.3,att:.05,p0:p});noise({at:at+.55,dur:.5,type:'lowpass',f0:2200,f1:200,g:.75,att:.004,p0:p});
      for(let i=0;i<9;i++)noise({at:at+.6+rnd(0,.7),dur:.05,type:'highpass',f0:3500,f1:3000,g:.22,att:.002,p0:p})},
-    ufo(D,p){tone({dur:D,type:'sine',f0:330,f1:520,g:.22,att:1,vr:7,vd:80,p0:p});tone({dur:D,type:'triangle',f0:495,f1:310,g:.12,att:1.2,vr:5,vd:60,p0:p});tone({at:D-.9,dur:.9,type:'sawtooth',f0:200,f1:2400,g:.12,att:.05,lp:3000,p0:p})},
-    beeps(p){for(let i=0;i<3;i++)tone({at:i*.5,dur:.12,f0:1900,g:.15,att:.005,p0:p});tone({at:1.8,dur:2,f0:2600,f1:2610,g:.03,att:.6,p0:p})},
+    ufo(D,p){tone({dur:D,type:'sine',f0:330,f1:520,g:.3,att:1,vr:7,vd:80,p0:p});tone({dur:D,type:'triangle',f0:495,f1:310,g:.12,att:1.2,vr:5,vd:60,p0:p});tone({at:D-.9,dur:.9,type:'sawtooth',f0:200,f1:2400,g:.12,att:.05,lp:3000,p0:p})},
+    beeps(p){for(let i=0;i<3;i++)tone({at:i*.5,dur:.14,f0:1900,g:.5,att:.005,p0:p});tone({at:1.8,dur:2,f0:2600,f1:2610,g:.1,att:.6,p0:p})},
     horn(at,p){tone({at,dur:1.7,type:'sawtooth',f0:112,g:.28,att:.12,lp:520,p0:p});tone({at,dur:1.7,type:'sawtooth',f0:141,g:.2,att:.12,lp:520,p0:p})},
-    comet(p){tone({dur:4.5,f0:1200,f1:3400,g:.05,att:1.8,vr:9,vd:30,p0:p,p1:-p});tone({dur:4.5,f0:1800,f1:900,g:.04,att:1.5,vr:6,vd:25,p0:p,p1:-p});noise({dur:4.5,type:'highpass',f0:4500,f1:7000,g:.07,att:1.8,p0:p,p1:-p})}
+    comet(p){tone({dur:4.5,f0:1200,f1:3400,g:.2,att:1.8,vr:9,vd:30,p0:p,p1:-p});tone({dur:4.5,f0:1800,f1:900,g:.16,att:1.5,vr:6,vd:25,p0:p,p1:-p});noise({dur:4.5,type:'highpass',f0:4500,f1:7000,g:.22,att:1.8,p0:p,p1:-p})}
    };
    return S;
   })();
@@ -374,6 +381,16 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      sparks.update(dt);emb.update(dt)},end(){kill(G)}}},
 
    tubarao(){return breach({kind:'tubarao',tex:TX.shark,w:.16,h:.08,dist:.2,pre:1.6,air:1.7,hmax:.06,zoom:9,up:.22,rs:1,spout:0})},
+   golfinhos(){
+    const subs=[0,.5,1.1,1.5].map(o=>({o,ev:null})),D=5.2;
+    return{dur:D,upd(t,dt){for(const s of subs){if(!s.ev&&t>=s.o)s.ev=breach({kind:'golfinho',tex:TX.dolphin,w:.12,h:.06,dist:.15,pre:.15,air:1.4,hmax:.045,zoom:8,up:.16,rs:.7,spout:0});
+      if(s.ev&&!s.done){const e=t-s.o;s.ev.upd(e,dt);if(e>s.ev.dur){s.ev.end();s.done=1}}}},
+     end(){subs.forEach(s=>{if(s.ev&&!s.done)s.ev.end()})}}},
+   chuva(){
+    const subs=[0,.5,1,1.7,2.2,2.9].map(o=>({o,ev:null})),D=7;
+    return{dur:D,upd(t,dt){for(const s of subs){if(!s.ev&&t>=s.o)s.ev=defs.meteoro();
+      if(s.ev&&!s.done){const e=t-s.o;s.ev.upd(e,dt);if(e>s.ev.dur){s.ev.end();s.done=1}}}},
+     end(){subs.forEach(s=>{if(s.ev&&!s.done)s.ev.end()})}}},
    baleia(){return breach({kind:'baleia',tex:TX.whale,w:.3,h:.15,dist:.3,pre:.8,air:2.5,hmax:.08,zoom:6,up:.26,rs:1.6,spout:1})},
 
    meteoro(){
@@ -468,13 +485,13 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
   };
 
   /* ---------- agenda ---------- */
-  const nomes=Object.keys(defs),only=Q.get('ev'),PAUSA=+Q.get('pausa')||7;
+  const nomes=Object.keys(defs),only=Q.get('ev'),PAUSA=+Q.get('pausa')||6.5;
   const act=[];let bag=[],nextT=3.2,clock=0,lastName='';
   const spawn=nm=>{try{const ev=defs[nm]();act.push({ev,t:0,nm})}catch(e){console.warn('evento',nm,e)}};
   const drawBag=()=>{if(only&&defs[only])return only;if(!bag.length){bag=nomes.slice().sort(()=>Math.random()-.5);if(bag[0]===lastName)bag.push(bag.shift())}lastName=bag.pop();return lastName};
   const update=dt=>{clock+=dt;
-   if(clock>=nextT){if(act.length<2||only)spawn(drawBag());nextT=clock+rnd(PAUSA*.75,PAUSA*1.3)}
-   for(let i=act.length-1;i>=0;i--){const a=act[i];a.t+=dt;a.ev.upd(a.t,dt);if(a.t>a.ev.dur){a.ev.end();act.splice(i,1)}}
+   if(clock>=nextT){if(act.length<3||only)spawn(drawBag());nextT=clock+rnd(PAUSA*.75,PAUSA*1.3)*(1)}
+   for(let i=act.length-1;i>=0;i--){const a=act[i];a.t+=dt/K;a.ev.upd(a.t,dt/K);if(a.t>a.ev.dur){a.ev.end();act.splice(i,1)}}
    shk*=Math.exp(-dt*5);camera.position.x=(Math.random()-.5)*shk;camera.position.y=(Math.random()-.5)*shk};
   window.__EV={spawn,defs:nomes,spot,ocean,earth};
   return{update};

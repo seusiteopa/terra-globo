@@ -1,6 +1,6 @@
 # Terra Globo
 
-Um único HTML com a Terra girando em tela cheia: dia, noite, luzes das cidades, nuvens, aurora e atmosfera. Agora com **eventos** a cada ~7 s (avião, explosão, tubarão saltando, baleia, meteoro, foguete, tempestade com raios, vulcão, fogos, OVNI, satélite, navio, cometa) e **som sintetizado** (sem arquivos de áudio).
+Um único HTML com a Terra girando em tela cheia: dia, noite, luzes das cidades, nuvens, aurora e atmosfera. Agora com **eventos** a cada ~7 s (avião, explosão, tubarão saltando, baleia, meteoro, foguete, tempestade com raios, vulcão, fogos, OVNI, satélite, navio, cometa, golfinhos, chuva de meteoros) e **som sintetizado** (sem arquivos de áudio).
 
 ## Como usar
 Baixe `terra-globo.html` (ou `index.html`, é o mesmo arquivo) e abra no navegador. Funciona offline: three.js e as texturas estão dentro do arquivo.
@@ -18,6 +18,7 @@ https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-topology.png
 
 ## Eventos e som
 - O som liga no primeiro toque/tecla (regra dos navegadores). **M** silencia.
-- `?ev=baleia` repete só um evento (aviao, explosao, tubarao, baleia, meteoro, foguete, tempestade, vulcao, fogos, ovni, satelite, navio, cometa)
-- `?pausa=5` segundos médios entre eventos (padrão 7)
+- `?ev=baleia` repete só um evento (aviao, explosao, tubarao, baleia, meteoro, foguete, tempestade, vulcao, fogos, ovni, satelite, navio, cometa, golfinhos, chuva de meteoros)
+- `?pausa=5` segundos médios entre eventos (padrão 6.5)
+- `?tempo=1.6` duração de cada evento (padrão 1.6; 1 = como antes, 2.5 = bem mais longo e lento)
 - `?som=0` sem som
