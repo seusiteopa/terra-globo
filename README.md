@@ -26,5 +26,6 @@ https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-topology.png
 ## Imagens (pasta `imagens/`)
 - `cenas/`: 12 cenas de aproximação 16:9 (uma por evento) geradas para o vídeo
 - `apoio/`: 13 imagens de abertura, transição e fechamento
-- `recortes/`: PNGs transparentes já usados no globo (golfinho, navio, foguete)
-- `recortes-originais/`: os 8 recortes como chegaram (com xadrez de transparência desenhado dentro do JPG)
+- `recortes/`: os 8 PNGs transparentes usados no globo (golfinho, navio, foguete, tubarão, baleia, avião, OVNI, satélite)
+- `recortes-originais/`: golfinho, navio e foguete como chegaram (com xadrez desenhado dentro do JPG)
+- `fundo-verde/`: tubarão, baleia, avião, OVNI e satélite em fundo verde (a fonte dos recortes transparentes)
