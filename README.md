@@ -29,3 +29,8 @@ https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-topology.png
 - `recortes/`: os 8 PNGs transparentes usados no globo (golfinho, navio, foguete, tubarão, baleia, avião, OVNI, satélite)
 - `recortes-originais/`: golfinho, navio e foguete como chegaram (com xadrez desenhado dentro do JPG)
 - `fundo-verde/`: tubarão, baleia, avião, OVNI e satélite em fundo verde (a fonte dos recortes transparentes)
+
+## Desempenho e nuvens
+- As nuvens só aparecem onde um evento precisa delas (tempestade). Sem evento, o globo fica limpo.
+- Resolução adaptativa: se o aparelho engasgar, o globo reduz a resolução sozinho. `?pr=1` força resolução 1x.
+- Animais e navio só nascem em oceano aberto, longe da costa e de lagos; foguete, vulcão, explosão e fogos só em terra firme.

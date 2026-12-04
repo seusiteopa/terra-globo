@@ -43,11 +43,14 @@ const TEX={
  relevo:'https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-topology.png'   /* opcional: se não carregar, o globo segue sem relevo */
 };
 
-const R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));R.setClearColor(0x000000,1);
+const PR0=Math.min(+Q.get('pr')||window.devicePixelRatio||1,1.5);let PRcur=PR0;
+const R=new THREE.WebGLRenderer({antialias:PR0<1.25,powerPreference:'high-performance'});
+R.setPixelRatio(PR0);R.setClearColor(0x000000,1);
 document.body.appendChild(R.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(40,1,.05,400);
 const sun=new THREE.Vector3(...SOL).normalize();
+/* nuvens só aparecem onde um evento precisa delas (tempestade etc.) */
+const ST={stW:{value:new THREE.Vector3(0,0,1)},stK:{value:0},stC0:{value:.5},stC1:{value:.9}};
 
 function fit(){
  const w=innerWidth,h=innerHeight;R.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -77,7 +80,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
  [d,n,c].forEach(prep);c.wrapS=THREE.RepeatWrapping;
  const px=new THREE.Vector2(1/(n.image.width||2048),1/(n.image.height||1024));
 
- const uni={tD:{value:d},tN:{value:n},tC:{value:c},tB:{value:d},hasRel:{value:0},sun:{value:sun},cOff:{value:0},px:{value:px},time:{value:0}};
+ const uni={tD:{value:d},tN:{value:n},tC:{value:c},tB:{value:d},hasRel:{value:0},sun:{value:sun},cOff:{value:0},px:{value:px},time:{value:0},...ST};
 
  const VERT=`varying vec3 vNw,vE,vNt,vP;varying vec2 vUv;
  void main(){vUv=uv;vNw=normalize(mat3(modelMatrix)*normal);
@@ -87,7 +90,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
 
  /* ---- Terra: dia, noite, luzes das cidades, sombras de nuvens, brilho do oceano ---- */
  const earth=new THREE.Mesh(new THREE.SphereGeometry(1,192,96),new THREE.ShaderMaterial({uniforms:uni,vertexShader:VERT,fragmentShader:`
- uniform sampler2D tD,tN,tB,tC;uniform float hasRel,cOff;uniform vec3 sun;uniform vec2 px;
+ uniform sampler2D tD,tN,tB,tC;uniform float hasRel,cOff,stK,stC0,stC1;uniform vec3 sun,stW;uniform vec2 px;
  varying vec3 vNw,vE,vNt,vP;varying vec2 vUv;
  float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
  void main(){
@@ -101,8 +104,10 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
    d*=clamp(1.-(dot(sun,vE)*hE+dot(sun,vNt)*hN)*8.,.6,1.5);}
   d*=1.+(hash(floor(vUv*vec2(8192.,4096.)))-.5)*.10*(1.-wt);
   vec2 sh=vec2(dot(sun,vE)*.0025,dot(sun,vNt)*.004);
-  float cs=texture2D(tC,vec2(vUv.x-cOff+sh.x,vUv.y+sh.y)).g;
-  float cl=texture2D(tC,vec2(vUv.x-cOff,vUv.y)).g;
+  float cs=0.,cl=0.;
+  if(stK>.001){float stm=stK*smoothstep(stC0,stC1,dot(n,stW));
+   cs=texture2D(tC,vec2(vUv.x-cOff+sh.x,vUv.y+sh.y)).g*stm;
+   cl=texture2D(tC,vec2(vUv.x-cOff,vUv.y)).g*stm;}
   vec3 col=d*(1.-.38*cs*smoothstep(0.,.35,l))*(.035+max(l,0.)*1.15);
   vec3 nt=texture2D(tN,vUv).rgb;
   vec3 b1=(texture2D(tN,vUv+vec2(px.x*3.,0.)).rgb+texture2D(tN,vUv-vec2(px.x*3.,0.)).rgb+texture2D(tN,vUv+vec2(0.,px.y*3.)).rgb+texture2D(tN,vUv-vec2(0.,px.y*3.)).rgb)*.25;
@@ -116,14 +121,15 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
   gl_FragColor=vec4(col,1.);}`}));
 
  /* ---- Nuvens (duas camadas, iluminadas pelo Sol) ---- */
- const cloudFS=`uniform sampler2D tC;uniform float cOff,alpha;uniform vec2 shift;uniform vec3 sun;varying vec3 vNw,vE,vNt,vP;varying vec2 vUv;
+ const cloudFS=`uniform sampler2D tC;uniform float cOff,alpha,stK,stC0,stC1;uniform vec2 shift;uniform vec3 sun,stW;varying vec3 vNw,vE,vNt,vP;varying vec2 vUv;
  void main(){vec3 n=normalize(vNw);float l=dot(n,sun);
   float c=texture2D(tC,vec2(vUv.x-cOff+shift.x,vUv.y+shift.y)).g;
   float lit=.035+clamp(l+.04,0.,1.)*1.15;
   vec3 col=vec3(lit)*vec3(1.,.985,.96)+vec3(1.,.5,.2)*exp(-pow(l*5.,2.))*.3;
-  gl_FragColor=vec4(col,c*alpha);}`;
+  float stm=stK*smoothstep(stC0,stC1,dot(n,stW));
+  gl_FragColor=vec4(col,c*alpha*stm);}`;
  const mkCloud=(r,alpha,shift,off)=>new THREE.Mesh(new THREE.SphereGeometry(r,128,64),new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:cloudFS,
-  uniforms:{tC:{value:c},cOff:{value:off},alpha:{value:alpha},shift:{value:new THREE.Vector2(...shift)},sun:{value:sun}}}));
+  uniforms:{tC:{value:c},cOff:{value:off},alpha:{value:alpha},shift:{value:new THREE.Vector2(...shift)},sun:{value:sun},...ST}}));
  const cloud1=mkCloud(1.010,.92,[0,0],0),cloud2=mkCloud(1.022,.38,[.37,.06],0);
 
  /* ---- Aurora nos polos (lado da noite) ---- */
@@ -169,10 +175,20 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
   const MW=256,MH=128,mk=document.createElement('canvas');mk.width=MW;mk.height=MH;
   const mx=mk.getContext('2d',{willReadFrequently:true});mx.drawImage(d.image,0,0,MW,MH);
   const md=mx.getImageData(0,0,MW,MH).data;
-  const ocean=n=>{ /* n: direção em coordenadas locais da Terra */
-   const th=Math.acos(cl(n.y,-1,1)),ph=((Math.atan2(n.z,-n.x)/Pi2)%1+1)%1;
-   const i=((Math.min(MH-1,th/Math.PI*MH|0))*MW+Math.min(MW-1,ph*MW|0))*4,r=md[i],g=md[i+1],b=md[i+2];
-   return b>r*1.12&&r<125&&b<190};
+  /* água grande (oceanos e mares), afastada da costa; lagos e rios não contam. terra firme afastada da costa. */
+  const wat=new Uint8Array(MW*MH);
+  for(let i=0;i<MW*MH;i++){const r=md[i*4],g=md[i*4+1],b=md[i*4+2];wat[i]=(b>r*1.12&&r<125&&b<190)?1:0}
+  const cell=(i,j)=>wat[Math.min(MH-1,Math.max(0,j))*MW+((i%MW)+MW)%MW];
+  const erode=val=>{const o=new Uint8Array(MW*MH);for(let j=0;j<MH;j++)for(let i=0;i<MW;i++){let ok=1;for(let dj=-1;dj<=1&&ok;dj++)for(let di=-1;di<=1;di++){if((cell(i+di,j+dj)===1)!==(val===1)){ok=0;break}}o[j*MW+i]=ok}return o};
+  const wEr=erode(1),lEr=erode(0),deep=new Uint8Array(MW*MH),seen=new Uint8Array(MW*MH);
+  for(let s=0;s<MW*MH;s++){if(!wEr[s]||seen[s])continue;const st=[s],comp=[];seen[s]=1;
+   while(st.length){const p=st.pop();comp.push(p);const i=p%MW,j=(p/MW)|0;
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const jj=j+dj;if(jj<0||jj>=MH)continue;const q=jj*MW+((i+di+MW)%MW);if(wEr[q]&&!seen[q]){seen[q]=1;st.push(q)}}}
+   if(comp.length>=150)for(const p of comp)deep[p]=1}
+  const dirCell=n=>{const th=Math.acos(cl(n.y,-1,1)),ph=((Math.atan2(n.z,-n.x)/Pi2)%1+1)%1;return Math.min(MH-1,th/Math.PI*MH|0)*MW+Math.min(MW-1,ph*MW|0)};
+  const ocean=n=>deep[dirCell(n)]===1,land=n=>lEr[dirCell(n)]===1;
+  /* confere uma faixa inteira (caminho do bicho/navio) e os lados dela */
+  const pathOK=(sp,a,b,span,side,fn)=>{for(const k of[-span,-span/2,0,span/2,span])for(const s of[0,side,-side])if(!fn(sp.S(a*k-b*s,b*k+a*s,0)))return false;return true};
 
   /* ---------- ícones desenhados (silhuetas) ---------- */
   const ico=(w,h,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.translate(w/2,h/2);x.lineJoin='round';fn(x);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
@@ -258,14 +274,15 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
   /* ---------- escolher um ponto visível ---------- */
   const mkSpot=n=>{const e=new V3().crossVectors(Y,n);if(e.lengthSq()<1e-4)e.set(1,0,0);e.normalize();const u=new V3().crossVectors(n,e);
    return{n,e,u,S(a,b,h=0){return n.clone().addScaledVector(e,a).addScaledVector(u,b).normalize().multiplyScalar(1+h)}}};
-  function spot(kind,night){
+  function spot(kind,night,chk){
    earth.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(earth.matrixWorld).invert();let last;
    for(let i=0;i<120;i++){
     const nw=new V3(DX+rnd(-.12,.12),rnd(-.46,.46),0);nw.z=Math.sqrt(Math.max(.05,1-nw.x*nw.x-nw.y*nw.y));nw.normalize();
     const isN=nw.dot(SOLn)<.04;if(night&&!isN&&i<70)continue;
     const n=nw.clone().transformDirection(inv),oc=ocean(n);last=n;
-    if(kind==='ocean'&&!oc)continue;if(kind==='land'&&oc)continue;
-    return mkSpot(n)}
+    if(kind==='ocean'&&!oc)continue;if(kind==='land'&&!land(n))continue;
+    const sp=mkSpot(n);if(chk&&!chk(sp))continue;
+    return sp}
    return mkSpot(last)}
 
   const DX=-Math.sin(Math.min(.95,8*K*.045));   /* a Terra gira: nasce à esquerda para atravessar a tela */
@@ -335,7 +352,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      OS EVENTOS
      ===================================================================== */
   function breach(c){
-   const sp=spot('ocean'),G=mkG(earth),th=rnd(0,Pi2),a=Math.cos(th),b=Math.sin(th);
+   const th=rnd(0,Pi2),a=Math.cos(th),b=Math.sin(th),sp=spot('ocean',false,s=>pathOK(s,a,b,c.dist,.06,ocean)),G=mkG(earth);
    const s=spr(G,c.tex,c.w,c.h),sh=spr(G,dot,c.w*.9,c.h*.7,{color:0x001018,op:0}),fin=spr(G,TX.fin,.05,.05,{op:0});
    const r1=ring(G,sp,0xd6ecff),r2=ring(G,sp,0xd6ecff),drops=PS(G,320,2.3,.5),wake=PS(G,240,2,0),st={};
    const P=(k,h)=>sp.S(a*k,b*k,h+.002),J=c.dist,t0=c.pre,tj=c.air,D=t0+tj+2.6;
@@ -369,7 +386,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      s.material.opacity=fade(t,0,.5)*(1-fade(t,D-.6,D))},end(){kill(G)}}},
 
    explosao(){
-    const sp=spot('land',true),G=mkG(earth),n=sp.n,pn=panOf(n);
+    const sp=spot('land',true,s=>pathOK(s,1,0,.03,.03,land)),G=mkG(earth),n=sp.n,pn=panOf(n);
     const fl=spr(G,dot,.5,.5,{add:1,color:0xfff2cc}),fb=spr(G,dot,.1,.1,{add:1,color:0xff7a1a}),gl=spr(G,dot,.3,.3,{add:1,color:0xff4a10});
     [fl,fb,gl].forEach(x=>x.position.copy(sp.S(0,0,.006)));
     const r1=ring(G,sp,0xffc27a),r2=ring(G,sp,0xffffff),sparks=PS(G,360,2.8,.45),emb=PS(G,360,3.2,-.03);
@@ -409,7 +426,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      tr.update(dt);sparks.update(dt)},end(){kill(G)}}},
 
    foguete(){
-    const sp=spot('land'),G=mkG(earth),n=sp.n,pn=panOf(n),D=9.5,s=spr(G,TX.rocket,.16,.03),st={},fl=spr(G,dot,.2,.2,{add:1,color:0xffc070,op:0}),gl=spr(G,dot,.07,.07,{add:1,color:0xffa040}),fire=PS(G,420,3,0),smoke=PS(G,420,5,0),r1=ring(G,sp,0xffffff);
+    const sp=spot('land',false,s=>pathOK(s,1,0,.03,.03,land)),G=mkG(earth),n=sp.n,pn=panOf(n),D=9.5,s=spr(G,TX.rocket,.16,.03),st={},fl=spr(G,dot,.2,.2,{add:1,color:0xffc070,op:0}),gl=spr(G,dot,.07,.07,{add:1,color:0xffa040}),fire=PS(G,420,3,0),smoke=PS(G,420,5,0),r1=ring(G,sp,0xffffff);
     const pos=t=>sp.S(.00032*t*t*t*.9*(1+Math.sin(1)),0,.0045*t*t);SND('rocket',D,pn);
     return{dur:D,upd(t,dt){const p=pos(t);s.position.copy(p);head(s,st);gl.position.copy(p);gl.material.opacity=.9;
      const ign=Math.exp(-t*2.6);fl.position.copy(sp.S(0,0,.006));fl.material.opacity=ign*.9;ringSet(r1,.01+.12*cl(t/2),(1-fade(t,0,2))*.5);
@@ -428,10 +445,11 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      let lv=0;for(const f of flashes){const e=t-f.t;if(e>=0&&e<.28){lv=Math.max(lv,e<.06?1:e<.11?.15:e<.16?.9:Math.exp(-(e-.16)*14));
        if(!f.done){f.done=1;const pts=[];let x=f.x,y=f.y;const top=.06;for(let i=0;i<10;i++){const k=i/9;pts.push(sp.S(x+rnd(-.008,.008),y+rnd(-.008,.008),top*(1-k)+.004));x+=rnd(-.004,.004);y+=rnd(-.004,.004)}line.geometry.setFromPoints(pts);f.p=sp.S(f.x,f.y,.008)}
        core.position.copy(f.p||sp.S(f.x,f.y,.008))}}
-     mat.opacity=lv;core.material.opacity=lv;halo.position.copy(sp.S(0,0,.01));halo.material.opacity=lv*.45;halo.scale.setScalar(.45+lv*.12)},end(){kill(G)}}},
+     tmp.copy(sp.n).transformDirection(earth.matrixWorld);ST.stW.value.copy(tmp);ST.stC0.value=Math.cos(.5);ST.stC1.value=Math.cos(.22);ST.stK.value=fade(t,0,1.8)*(1-fade(t,D-2.2,D));
+     mat.opacity=lv;core.material.opacity=lv;halo.position.copy(sp.S(0,0,.01));halo.material.opacity=lv*.45;halo.scale.setScalar(.45+lv*.12)},end(){ST.stK.value=0;kill(G)}}},
 
    vulcao(){
-    const sp=spot('land'),G=mkG(earth),n=sp.n,pn=panOf(n),D=9.5,glow=spr(G,dot,.16,.16,{add:1,color:0xff5a14}),fl=spr(G,dot,.28,.28,{add:1,color:0xffb060,op:0}),lava=PS(G,520,2.8,.5),ash=PS(G,520,5,-.02);
+    const sp=spot('land',false,s=>pathOK(s,1,0,.03,.03,land)),G=mkG(earth),n=sp.n,pn=panOf(n),D=9.5,glow=spr(G,dot,.16,.16,{add:1,color:0xff5a14}),fl=spr(G,dot,.28,.28,{add:1,color:0xffb060,op:0}),lava=PS(G,520,2.8,.5),ash=PS(G,520,5,-.02);
     SND('rumble',D,pn);const bursts=[.5,2.6,4.8,6.6].map(x=>({t:x}));
     glow.position.copy(sp.S(0,0,.006));fl.position.copy(sp.S(0,0,.01));
     return{dur:D,upd(t,dt){glow.material.opacity=.55+.25*Math.sin(t*3.1)+.2*Math.sin(t*7.3);
@@ -442,7 +460,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      lava.update(dt);ash.update(dt)},end(){kill(G)}}},
 
    fogos(){
-    const sp=spot('land',true),G=mkG(earth),pn=panOf(sp.n),D=9.5,ps=PS(G,1400,2.8,.05),pal=[[1,.3,.3],[.4,.8,1],[1,.85,.3],[.5,1,.5],[1,.5,1],[1,1,1]],fl=spr(G,dot,.18,.18,{add:1,op:0,color:0xffffff});
+    const sp=spot('land',true,s=>pathOK(s,1,0,.03,.03,land)),G=mkG(earth),pn=panOf(sp.n),D=9.5,ps=PS(G,1400,2.8,.05),pal=[[1,.3,.3],[.4,.8,1],[1,.85,.3],[.5,1,.5],[1,.5,1],[1,1,1]],fl=spr(G,dot,.18,.18,{add:1,op:0,color:0xffffff});
     const bs=[];for(let i=0;i<8;i++)bs.push({t:.4+i*.95+rnd(0,.35),x:rnd(-.1,.1),y:rnd(-.08,.08),c:pick(pal),h:rnd(.025,.04)});
     bs.forEach(b=>SND('firework',b.t-.55<0?0:b.t-.55,pn+rnd(-.2,.2)));
     return{dur:D,upd(t,dt){let f=0;
@@ -472,7 +490,7 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      tr.emit(p,new V3(),1.6,[.6,.75,1]);tr.update(dt);s.material.opacity=fade(t,0,.5)*(1-fade(t,D-.5,D))},end(){kill(G)}}},
 
    navio(){
-    const sp=spot('ocean'),G=mkG(earth),pn=panOf(sp.n),D=9,th=rnd(0,Pi2),a=Math.cos(th),b=Math.sin(th),s=spr(G,TX.ship,.2,.1),st={},wk=PS(G,420,2.2,0),L=.16;
+    const th=rnd(0,Pi2),a=Math.cos(th),b=Math.sin(th),sp=spot('ocean',false,q=>pathOK(q,a,b,.16,.07,ocean)),G=mkG(earth),pn=panOf(sp.n),D=9,s=spr(G,TX.ship,.2,.1),st={},wk=PS(G,420,2.2,0),L=.16;
     const pos=k=>sp.S(a*k,b*k,.002);SND('horn',.8,pn);SND('horn',4.2,pn);
     return{dur:D,upd(t,dt){const k=-L/2+L*t/D,p=pos(k);s.position.copy(p);head(s,st);
      for(let i=0;i<3;i++){const sd=pick([-1,1]);wk.emit(pos(k-.035-rnd(0,.01)),sp.e.clone().multiplyScalar(-b*sd*.006).addScaledVector(sp.u,a*sd*.006),rnd(2,3),[.7,.85,1])}
@@ -486,6 +504,18 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      for(let i=0;i<9;i++)tr.emit(p.clone().add(new V3(rnd(-.01,.01),rnd(-.01,.01),0)),new V3(rnd(-.02,.02),rnd(-.02,.02),0),rnd(1.4,3),pick(col));
      tr.update(dt)},end(){kill(G)}}}
   };
+
+  /* pré-compila os materiais e sobe as texturas, para o primeiro evento não travar */
+  try{const wm=new THREE.Group();scene.add(wm);
+   [true,false].forEach(ad=>{const s_=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,transparent:true,depthWrite:false,blending:ad?THREE.AdditiveBlending:THREE.NormalBlending}));s_.position.z=-50;wm.add(s_)});
+   const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3),3));pg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(3),3));
+   const pp=new THREE.Points(pg,new THREE.PointsMaterial({size:2,vertexColors:true,sizeAttenuation:false,map:dot,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));pp.frustumCulled=false;pp.position.z=-50;wm.add(pp);
+   const rg=new THREE.Mesh(new THREE.RingGeometry(.9,1,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));rg.position.z=-50;wm.add(rg);
+   const cg=new THREE.Mesh(new THREE.CylinderGeometry(.006,.034,.06,8,1,true),new THREE.MeshBasicMaterial({color:0x9dffc8,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));cg.position.z=-50;wm.add(cg);
+   const lg=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(),new V3(0,0,.1)]),new THREE.LineBasicMaterial({transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));lg.frustumCulled=false;wm.add(lg);
+   R.compile(scene,camera);scene.remove(wm);
+   Object.values(TX).forEach(t_=>{if(t_&&t_.isTexture)try{R.initTexture(t_)}catch(_){}});
+   Object.values(TX).forEach(t_=>{if(t_&&t_.image&&t_.image.addEventListener)t_.image.addEventListener('load',()=>{try{R.initTexture(t_)}catch(_){}})})}catch(_){}
 
   /* ---------- agenda ---------- */
   const nomes=Object.keys(defs),only=Q.get('ev'),PAUSA=+Q.get('pausa')||6.5;
@@ -505,13 +535,17 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
  load(TEX.relevo).then(t=>{if(t){prep(t);uni.tB.value=t;uni.hasRel.value=1}});
 
  /* ---------- loop ---------- */
- let last=performance.now(),spin=0,drift=0,t0=last;
+ let last=performance.now(),spin=0,drift=0,t0=last,acc=0,nf=0,bad=0;
  const loop=now=>{
-  const dt=Math.min((now-last)/1000,.1);last=now;
+  const raw=(now-last)/1000,dt=Math.min(raw,.1);last=now;
+  /* qualidade adaptativa: se o aparelho não aguenta, baixa a resolução aos poucos */
+  acc+=Math.min(raw,.25);nf++;
+  if(nf>=45){const avg=acc/nf;acc=0;nf=0;if(avg>.021&&PRcur>.75){bad++;if(bad>=2){bad=0;PRcur=Math.max(.75,PRcur-.2);R.setPixelRatio(PRcur);fit()}}else bad=0}
   spin+=dt*Math.PI*2/SEG_POR_VOLTA;drift+=dt*.0007;
   earth.rotation.y=-1.2+spin;
   cloud1.material.uniforms.cOff.value=drift;cloud2.material.uniforms.cOff.value=drift*1.8;uni.cOff.value=drift;
   uni.time.value=(now-t0)/1000;
+  cloud1.visible=cloud2.visible=ST.stK.value>.001;
   EV.update(dt);
   stars.rotation.y+=dt*.002;stars.rotation.x+=dt*.0006;
   R.render(scene,camera);
