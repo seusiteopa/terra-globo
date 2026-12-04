@@ -304,6 +304,10 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
      /* ambiente: zumbido grave do espaço, bem baixo */
      [[55,.03],[82.6,.016],[110.4,.007]].forEach(([f,g])=>{const o=ctx.createOscillator(),gg=ctx.createGain();o.frequency.value=f;gg.gain.value=g;o.connect(gg);gg.connect(master);o.start()});
      const n=ctx.createBufferSource();n.buffer=nb;n.loop=true;const lf=ctx.createBiquadFilter();lf.type='lowpass';lf.frequency.value=260;const ng=ctx.createGain();ng.gain.value=.03;n.connect(lf);lf.connect(ng);ng.connect(master);n.start();
+     /* trilha de fundo (arquivo audio/espacial.mp3 ao lado do HTML); toca em laço sem emenda. Sem o arquivo, segue só com os sons. */
+     if(Q.get('musica')!=='0'){const mv=+Q.get('mvol')||.6;
+      fetch('audio/espacial.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok_,no_)=>ctx.decodeAudioData(b,ok_,no_))).then(buf=>{
+       const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(mv,ctx.currentTime+8);s.connect(g);g.connect(master);s.start();window.__musica=1}).catch(()=>{})}
      ok=true;if(ctx.state==='suspended')ctx.resume();
      if(hint)hint.style.opacity=0;
     }catch(e){ctx=null}};

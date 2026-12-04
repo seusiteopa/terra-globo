@@ -34,3 +34,7 @@ https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-topology.png
 - As nuvens só aparecem onde um evento precisa delas (tempestade). Sem evento, o globo fica limpo.
 - Resolução adaptativa: se o aparelho engasgar, o globo reduz a resolução sozinho. `?pr=1` força resolução 1x.
 - Animais e navio só nascem em oceano aberto, longe da costa e de lagos; foguete, vulcão, explosão e fogos só em terra firme.
+
+## Música
+`audio/espacial.mp3` (3:22, 76 BPM, Ré menor): trilha espacial original gerada por código (`musica/gerar_espacial.py`), toca em laço sem emenda depois do primeiro toque na tela. O HTML precisa estar publicado junto da pasta `audio/` (Netlify/GitHub Pages). Aberto direto do disco (file://), o navegador bloqueia o arquivo e fica só o som sintetizado.
+- `?musica=0` desliga a trilha, `?mvol=0.4` muda o volume (padrão 0.6). Tecla M silencia tudo.
