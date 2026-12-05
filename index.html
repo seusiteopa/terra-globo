@@ -319,10 +319,11 @@ const prep=t=>{if(!t)return t;t.anisotropy=R.capabilities.getMaxAnisotropy();t.n
       fetch('audio/espacial.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok_,no_)=>ctx.decodeAudioData(b,ok_,no_))).then(buf=>{
        const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const g=ctx.createGain();g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(mv,ctx.currentTime+2);s.connect(g);g.connect(master);s.start();window.__musica=1}).catch(()=>{})}
      ok=true;if(ctx.state==='suspended')ctx.resume();
-     if(hint)hint.style.opacity=0;
+     const hh=()=>{if(hint&&ctx.state==='running')hint.style.opacity=0};hh();ctx.onstatechange=hh;
     }catch(e){ctx=null}};
    ['pointerdown','keydown','touchstart','click'].forEach(k=>addEventListener(k,init,{passive:true}));
    addEventListener('keydown',e=>{if(e.key==='m'||e.key==='M'){on=!on;if(master)master.gain.setTargetAtTime(on?.85:0,ctx.currentTime,.05)}});
+   setTimeout(init,0);   /* prepara tudo já ao abrir: a música entra no 1º segundo em que o navegador liberar o som (primeiro toque) */
    const live=()=>ctx&&ok&&on&&ctx.state==='running';
    const T=()=>ctx.currentTime;
    const bus=(at,dur,p0,p1)=>{const g=ctx.createGain();
