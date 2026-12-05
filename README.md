@@ -38,3 +38,9 @@ https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-topology.png
 ## Música
 `audio/espacial.mp3` (3:22, 76 BPM, Ré menor): trilha espacial original gerada por código (`musica/gerar_espacial.py`), toca em laço sem emenda depois do primeiro toque na tela. O HTML precisa estar publicado junto da pasta `audio/` (Netlify/GitHub Pages). Aberto direto do disco (file://), o navegador bloqueia o arquivo e fica só o som sintetizado.
 - `?musica=0` desliga a trilha, `?mvol=0.4` muda o volume (padrão 0.6). Tecla M silencia tudo.
+
+## Câmera de cinema e novos eventos
+- Abertura de ~10 s com a logo Vecorion e a Lua (a câmera se aproxima da Terra); fecho com a logo a cada ciclo (`?ciclo=202` s, igual à música). `?intro=0` desliga abertura/ciclo.
+- A câmera dá zoom no evento em andamento; a cada ~15 s há um corte de cena em tela cheia com as imagens de `imagens/cenas/` (publique a pasta `imagens/` junto do HTML; `?cortes=0` desliga).
+- Eventos novos: tornado, onda gigante, cardume, balões, tempestade de areia, aurora, chuva na floresta. Meteoros em chuva agora é `chuvameteoros`.
+- Relâmpagos iluminam as nuvens por dentro.
